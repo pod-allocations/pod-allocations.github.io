@@ -153,6 +153,8 @@
        (10000), so the search never buys one with a third pod; phoneHardRule then makes them hold
        outright, again without a third pod, a lost long day or lost cover. */
     eTwoFrom: 11,             // Pod E has two once this many are on ("Poddy can't have only one")
+    spreadMax: 2,             // A-D this far apart is uneven (the board's own spreadMax setting)
+    holdBalance: true,        // phoneHardRule also evens the pods (29 Nov 2026)
     eUnderTwo: 9000,
     phoneNotFullest: 0,       // 0 in the search on purpose: priced, the phone passes' budgets bought third pods
                               // with it (13-week bench: 6). phoneHardRule enforces it outright instead.   // the day phone holder in a pod smaller than the fullest of A-D
@@ -1426,6 +1428,15 @@
         }
       }
       if (total >= cfg.eTwoFrom && sz("E") < 2) out.push("eUnderTwo");
+      // EVEN PODS (Ali, 29 Nov 2026, after Cathryn Latham came off Mon 30 Nov and left A 2, D 4,
+      // E 3 with "no moves needed"): A-D within spreadMax-1 of each other, and E never bigger than
+      // any of A-D. One entry per person out of line, so a fix that halves it still counts.
+      if (cfg.holdBalance !== false && total >= 5) {
+        var mxB = 0, mnB = Infinity;
+        for (var bi = 0; bi < AD.length; bi++) { mxB = Math.max(mxB, sz(AD[bi])); mnB = Math.min(mnB, sz(AD[bi])); }
+        for (var u = 0; u < (mxB - mnB) - (cfg.spreadMax - 1); u++) out.push("unbalanced");
+        for (var v = 0; v < sz("E") - mnB; v++) out.push("unbalanced");
+      }
       return out;
     };
     var allowed = function (id, p) {
@@ -1456,7 +1467,7 @@
     var move = function (x, from, to) { byPod[from].splice(byPod[from].indexOf(x), 1); byPod[to].push(x); };
     /* When they cannot all hold, the holder in the fullest pod matters most (it is what people
        notice), then Pod E's two, then the spare long day. A change is only kept if it lowers this. */
-    var W = { phoneNotFullest: 4, eUnderTwo: 2, phoneNoSpareLD: 1 };
+    var W = { phoneNotFullest: 4, eUnderTwo: 2, phoneNoSpareLD: 1, unbalanced: 1 };
     var score = function (list) { var t = 0; for (var i = 0; i < list.length; i++) t += W[list[i]] || 1; return t; };
     for (var guard = 0; guard < 8; guard++) {
       var now = broken();
@@ -1541,7 +1552,7 @@
     var price = function () {
       var c = 0;
       for (var q = 0; q < PODS.length; q++) (byPod[PODS[q]] || []).forEach(function (id) {
-        if (orig[id] !== PODS[q]) c += 100;
+        if (orig[id] !== PODS[q]) c += id === day.phone ? 500 : 100;   // the holder moves only when nothing else will do
         if (PODS[q] === "E" && (staff[id] || {}).airway) c += 40;
       });
       return c;

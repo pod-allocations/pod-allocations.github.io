@@ -7986,7 +7986,7 @@ function checkDay(day, dateISO, di, wk){
   // Pod E should be the smallest — flag if it's carrying more than another pod
   if (dayIds.length) {
     const smallestOther = Math.min(...PODS.filter(p => p !== "E").map(p => perPod[p].length));
-    if (perPod.E.length > smallestOther) S("Pod E has more people than Pod " + PODS.filter(p => p !== "E").find(p => perPod[p].length === smallestOther) + " — E should be the smallest, move one across.");
+    if (PODS.reduce((t, p) => t + perPod[p].length, 0) >= 5 && perPod.E.length > smallestOther) H("Pod E has more people than Pod " + PODS.filter(p => p !== "E").find(p => perPod[p].length === smallestOther) + " — E should be the smallest, move one across.");
   }
   // Phone holder should be in the busiest pod (most cover, since they're on calls)
   if (day.phone) {
@@ -8007,6 +8007,14 @@ function checkDay(day, dateISO, di, wk){
     const totalLD = PODS.reduce((t, p) => t + ldIn(p), 0);
     if (hPod && hPod !== "E" && holderLD && totalLD > staffed && ldIn(hPod) < 2)
       H("There's a spare long day, but it isn't in Pod " + hPod + " with the phone holder.");
+  }
+  /* EVEN PODS, a red since 29 Nov 2026 (Ali: "build"), after Cathryn Latham came off Monday
+     30 Nov and the sync left A 2, D 4, E 3 because nothing called it a breach. */
+  if (PODS.reduce((t, p) => t + perPod[p].length, 0) >= 5) {
+    const adN = ["A", "B", "C", "D"].map(p => perPod[p].length);
+    const mx = Math.max(...adN), mn = Math.min(...adN);
+    if (mx - mn >= (Number(rule("spreadMax")) || 2))
+      H("Pods uneven: one of A to D has " + mn + " while another has " + mx + ".");
   }
   return issues;
 }
@@ -10711,7 +10719,7 @@ function autoFillDay(wk, di, wkKey, opts){
   try {
     if (typeof Planner !== "undefined" && Planner && Planner.holdBoardDay)
       Planner.holdBoardDay(day, plannerStaff(), { date: addDays(key, di), weekPods: weekPodsExcept(wk, di),
-        cfg: { eTwoFrom: Number(rule("podETwoFrom")) || 11, podEMin: Number(rule("podEMin")) || 1, podMin: Number(rule("podMin")) || 2 } });
+        cfg: { eTwoFrom: Number(rule("podETwoFrom")) || 11, podEMin: Number(rule("podEMin")) || 1, podMin: Number(rule("podMin")) || 2, spreadMax: Number(rule("spreadMax")) || 2 } });
   } catch (e) { /* keep the day as it stands */ }
   /* ONE NIGHT RULE, NOT TWO — 26.09.29. This day-by-day path grew its own copy of the night rules
      (the trade, the balance, the airway swap) and when six-on changed (the holder joins a side, Ali)
@@ -10931,7 +10939,7 @@ function planDayFix(di){
      Pod E at two once eleven are on. Fix this day and the sync's repair both come through here. */
   try {
     const hold = Planner.holdBoardDay ? Planner.holdBoardDay(day, plannerStaff(),
-      { date: dateISO, weekPods: weekPodsExcept(wk, di), cfg: { eTwoFrom: Number(rule("podETwoFrom")) || 11, podEMin: Number(rule("podEMin")) || 1, podMin: Number(rule("podMin")) || 2 } }) : null;
+      { date: dateISO, weekPods: weekPodsExcept(wk, di), cfg: { eTwoFrom: Number(rule("podETwoFrom")) || 11, podEMin: Number(rule("podEMin")) || 1, podMin: Number(rule("podMin")) || 2, spreadMax: Number(rule("spreadMax")) || 2 } }) : null;
     const say = { phoneNotFullest: "The phone holder can't be put in the fullest pod without breaking cover or a long day.",
                   phoneNoSpareLD: "The spare long day can't be put with the phone holder without breaking cover or a long day.",
                   eUnderTwo: "Pod E can't have two without breaking cover or a long day." };
