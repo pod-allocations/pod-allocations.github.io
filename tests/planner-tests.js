@@ -1055,7 +1055,15 @@ console.log("\nThe weekend ward round");
           const p = PODS.find(q => idsIn(d, q).includes(id)), list = d.pods[p] || [];
           const onlyAir = staff[id].airway && p !== "E" && list.filter(a => staff[a.id] && staff[a.id].airway).length === 1;
           const onlyLD = list.find(a => a.id === id).shift === "LD" && list.filter(a => a.shift === "LD").length === 1;
-          return onlyAir || onlyLD;
+          /* Or the pair would be a third pod for them this week, which is a rule too (30 Nov 2026,
+             skill mix: 5 Sep, the only lead had stood in two other pods). */
+          const week = new Set();
+          b.days.forEach((dd, dj) => { if (dj !== di) PODS.forEach(q => { if (idsIn(dd, q).includes(id)) week.add(q); }); });
+          const third = week.size >= 2 && pair.every(q => !week.has(q));
+          // Or they hold Pod E at its two once 11 are on (a rule since 25 Nov 2026; 5 Sep is this).
+          const total = PODS.reduce((n, q) => n + idsIn(d, q).length, 0);
+          const holdsE = p === "E" && total >= P.CFG.eTwoFrom && list.length <= 2;
+          return onlyAir || onlyLD || third || holdsE;
         });
         if (!pinned) worseWR.push(iso);
       }
@@ -1063,7 +1071,7 @@ console.log("\nThe weekend ward round");
     }
   });
   eq("ward round, real roster: no weekend day loses a long day, cover or the phone off Pod E", worse.join(", "), "");
-  eq("ward round, real roster: a lead is missed only where moving them would leave a pod without airway or a long day", worseWR.join(", "), "");
+  eq("ward round, real roster: a lead is missed only where moving them would break a rule (airway, long day, third pod, Pod E's two)", worseWR.join(", "), "");
   ok("ward round, real roster: a lead on the 24-hour pair on most weekend days (" + met + " of " + possible + ")", met >= Math.ceil(possible * 0.8), met + " of " + possible);
   notes.push("  ward round: " + met + " of " + possible + " weekend days with a lead available had one on the 24-hour pair; "
     + same + " of " + pairs + " weekends kept the same lead Saturday to Sunday (" + wkDays + " weekend days in all)");

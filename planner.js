@@ -95,6 +95,7 @@
     neuroOffCD: 14,           // the 60-70% band, per person
     accpStack: 25,
     accpGap: 18,
+    accpSpread: 60,          // 30 Nov 2026, weekdays (skillMix): an A-D pod with no ACCP while another has two
     offHome: 20,              // a day spent outside your own home pod
 
     // home pods, chosen once a week, and the only place cross-week rotation happens
@@ -155,6 +156,14 @@
     eTwoFrom: 11,             // Pod E has two once this many are on ("Poddy can't have only one")
     spreadMax: 2,             // A-D this far apart is uneven (the board's own spreadMax setting)
     holdBalance: true,        // phoneHardRule also evens the pods (29 Nov 2026)
+    /* SKILL MIX, 30 Nov 2026 (Ali: "up to 3 ... add those in without breaking them"), from what Cat
+       Latham undid by hand on Mon 30 Nov and Fri 4 Dec: ACCPs one to a pod before any pod has two,
+       spare long days spread once the phone pod has its two, and somebody airway-trained in the
+       phone pod besides the holder. Priced well under every rule above, and in holdDayRules
+       weighted so they can never trade against one of those. */
+    skillMix: true,
+    ldPile: 100,              // per long day an A-D pod is ahead of another, beyond one (phone pod's 2nd discounted)
+    holderAirway: 150,        // phone pod has no airway-trained person besides the holder, while another A-D pod has two
     eUnderTwo: 9000,
     phoneNotFullest: 0,       // 0 in the search on purpose: priced, the phone passes' budgets bought third pods
                               // with it (13-week bench: 6). phoneHardRule enforces it outright instead.   // the day phone holder in a pod smaller than the fullest of A-D
@@ -398,6 +407,32 @@
     return days ? sum / days : 0;
   }
 
+  /* The skill mix for one day: byPod { A: [ids] }, m { id: "LD"|"SD" }. */
+  function skillMixParts(byPod, m, staff, holder) {
+    var hp = null, ldAdj = [], holderMate = false, maxAir = 0;
+    for (var i = 0; i < AD.length; i++) if (holder && (byPod[AD[i]] || []).indexOf(holder) >= 0) hp = AD[i];
+    var accpGaps = 0, accpExtra = 0;
+    for (var j = 0; j < AD.length; j++) {
+      var p = AD[j], l = byPod[p] || [], n = 0, a = 0, c = 0;
+      if (!l.length) continue;
+      for (var k = 0; k < l.length; k++) {
+        var st = staff[l[k]] || {};
+        if (m[l[k]] === "LD") n++;
+        if (st.airway) { a++; if (p === hp && l[k] !== holder) holderMate = true; }
+        if (st.grade === "ACCP") c++;
+      }
+      ldAdj.push(p === hp ? Math.max(0, n - 1) : n);
+      if (a > maxAir) maxAir = a;
+      if (!c) accpGaps++; else accpExtra += c - 1;
+    }
+    var pile = ldAdj.length ? Math.max(0, Math.max.apply(null, ldAdj) - Math.min.apply(null, ldAdj) - 1) : 0;
+    return { pile: pile, noMate: !!(hp && !holderMate && maxAir >= 2), accp: Math.min(accpGaps, accpExtra) };
+  }
+  function skillMixCost(byPod, m, staff, holder, cfg) {
+    var x = skillMixParts(byPod, m, staff, holder);
+    return cfg.ldPile * x.pile + (x.noMate ? cfg.holderAirway : 0) + cfg.accpSpread * x.accp;
+  }
+
   function weekCost(plan, on, home, staff, hist, isNew, cfg) {
     var cost = 0, podsOf = {}, lastPod = {}, moves = {}, neuroCD = {}, neuroTot = {};
     var S = function (id) { return staff[id] || {}; };
@@ -492,6 +527,8 @@
         if (size[AD[a2]] > 0 && accp[AD[a2]] > 1) stacked = true;
       }
       if (gaps && stacked) cost += cfg.accpGap * gaps;
+      // Weekdays only: at a weekend the pods are pairs and the ward round lead decides them.
+      if (cfg.skillMix && di < 5) cost += skillMixCost(byPod, m, staff, cfg._phone && cfg._phone[di], cfg);
     }
 
     /* THE WEEKEND. Somebody on both days should keep the same pod; if the numbers will not allow
@@ -1407,7 +1444,7 @@
      E never the biggest and nobody in a pod they are barred from, and takes the one that breaks
      fewest of the three, then the cheapest by `price`. byPod is { A: [ids] ... }, on is
      { id: "LD"|"SD" } for counted staff. Returns the list of rules it could not meet. */
-  function holdDayRules(byPod, on, staff, holder, iso, cfg, price, weekPods) {
+  function holdDayRules(byPod, on, staff, holder, iso, cfg, price, weekPods, softMoves) {
     var S = function (id) { return staff[id] || {}; };
     var sz = function (p) { return (byPod[p] || []).length; };
     var ld = function (p) { var n = 0, l = byPod[p] || []; for (var k = 0; k < l.length; k++) if (on[l[k]] === "LD") n++; return n; };
@@ -1437,6 +1474,14 @@
         for (var u = 0; u < (mxB - mnB) - (cfg.spreadMax - 1); u++) out.push("unbalanced");
         for (var v = 0; v < sz("E") - mnB; v++) out.push("unbalanced");
       }
+      // SKILL MIX (30 Nov 2026): last and lightest, so it never trades against anything above.
+      var wkday = iso ? (new Date(iso + "T12:00:00Z").getUTCDay() + 6) % 7 : 0;
+      if (cfg.skillMix && wkday < 5) {
+        var sm = skillMixParts(byPod, on, staff, holder);
+        for (var a1 = 0; a1 < sm.accp; a1++) out.push("accpStacked");
+        for (var a2 = 0; a2 < sm.pile; a2++) out.push("ldPiled");
+        if (sm.noMate) out.push("holderAirway");
+      }
       return out;
     };
     var allowed = function (id, p) {
@@ -1447,7 +1492,23 @@
       if (w && w.indexOf(p) < 0 && w.length >= 2) return false;
       return true;
     };
+    /* Ward round (weekends): if a lead already stands on the 24-hour pair, a repair here may move
+       them only if another lead is left on the pair. Found 30 Nov 2026: the skill mix weekdays
+       changed the weekends enough that this pass took leads off the pair on 4 more days. */
+    var wrDay = iso ? (new Date(iso + "T12:00:00Z").getUTCDay() + 6) % 7 : -1;
+    var wrPair = cfg.wrPods && cfg.wrPods[wrDay];
+    var leadOnPair = function () {
+      if (!wrPair || wrPair.length !== 2) return false;
+      var fb = cfg.wardRoundFallback || [], ids = [];
+      for (var i = 0; i < PODS.length; i++) ids = ids.concat(byPod[PODS[i]] || []);
+      ids = ids.filter(function (id) { return id !== holder; });
+      var tier = ids.filter(function (id) { return !!S(id).wardRound; });
+      if (!tier.length) tier = ids.filter(function (id) { return fb.indexOf(S(id).grade) >= 0; });
+      return tier.some(function (id) { return wrPair.indexOf(podOf(id)) >= 0; });
+    };
+    var hadLead = leadOnPair();
     var safe = function (before) {
+      if (hadLead && !leadOnPair()) return false;
       var maxAD = 0;
       for (var i = 0; i < PODS.length; i++) {
         var p = PODS[i], n = sz(p);
@@ -1467,12 +1528,20 @@
     var move = function (x, from, to) { byPod[from].splice(byPod[from].indexOf(x), 1); byPod[to].push(x); };
     /* When they cannot all hold, the holder in the fullest pod matters most (it is what people
        notice), then Pod E's two, then the spare long day. A change is only kept if it lowers this. */
-    var W = { phoneNotFullest: 4, eUnderTwo: 2, phoneNoSpareLD: 1, unbalanced: 1 };
+    var W = { phoneNotFullest: 4, eUnderTwo: 2, phoneNoSpareLD: 1, unbalanced: 1,
+              accpStacked: 0.01, ldPiled: 0.01, holderAirway: 0.01 };
     var score = function (list) { var t = 0; for (var i = 0; i < list.length; i++) t += W[list[i]] || 1; return t; };
     for (var guard = 0; guard < 8; guard++) {
       var now = broken();
-      if (!now.length) return [];
+      // Only the skill mix left: when a week is written it may still move people for it (priced by
+      // weekCost); in a day repair it only breaks ties, never moving anyone on its own.
+      if (!softMoves && !now.some(function (r) { return (W[r] || 1) >= 1; })) break;
+      if (!now.length) break;
       var nowScore = score(now);
+      // In the skill-mix-only phase a move must also make the week cheaper overall (weekCost carries
+      // continuity), so the mix is never bought with churn.
+      var softOnly = !now.some(function (r) { return (W[r] || 1) >= 1; });
+      var baseCost = softOnly ? price() : Infinity;
       var before = {};
       before.maxAD = 0;
       for (var i = 0; i < PODS.length; i++) { var q0 = PODS[i]; before[q0] = { n: sz(q0), ld: ld(q0), cov: cov(q0) }; if (q0 !== "E") before.maxAD = Math.max(before.maxAD, sz(q0)); }
@@ -1482,6 +1551,7 @@
         var bad = score(broken());
         if (bad >= nowScore || bad > bestBad) return;
         var c = price();
+        if (softOnly && c >= baseCost) return;
         if (bad < bestBad || c < bestCost) { bestBad = bad; bestCost = c; best = desc; }
       };
       var h = holder ? podOf(holder) : null;
@@ -1516,7 +1586,7 @@
       else if (best.t === "pair") { move(best.x, best.q, best.h); move(best.y, best.h, best.q); }
       else { move(holder, best.h, best.q); move(best.x, best.q, best.h); }
     }
-    return broken();
+    return broken().filter(function (r) { return (W[r] || 1) >= 1; });   // the skill mix is never reported as unmet
   }
   function phoneHardRule(plan, on, home, staff, hist, isNew, cfg, phone) {
     var unmet = [];
@@ -1530,7 +1600,7 @@
         });
       }
       var left = holdDayRules(plan[di], on[di], staff, phone && phone[di], cfg.weekKey ? addDays(cfg.weekKey, di) : null, cfg,
-        function () { return weekCost(plan, on, home, staff, hist, isNew, cfg); }, wp);
+        function () { return weekCost(plan, on, home, staff, hist, isNew, cfg); }, wp, true);
       if (left.length) unmet.push({ day: di, rules: left });
     }
     plan.phoneRuleUnmet = unmet;
