@@ -5058,7 +5058,9 @@ const NEWCOMER_FROM = "2026-10-06";
    to me with a list of manual changes … and overall positive and negative impacts". The sync
    (allocate_auto.py) calls these two and sends what they return; who gets each is a list in the
    store, edited on Settings › Emails (hard rule 1). */
-const MAIL_TO_DEFAULT = { tue: ["Alistair.Cranfield@nca.nhs.uk", "Cathryn.Latham2@nca.nhs.uk"], fri: ["Alistair.Cranfield@nca.nhs.uk"] };
+/* No addresses in the code (security fix approved 20 Oct and 11 Dec 2026): who gets each email is only ever the list
+   saved on Settings › Emails. */
+const MAIL_TO_DEFAULT = { tue: [], fri: [] };
 /* NAMES STAY OUT UNTIL THE DPIA SAYS OTHERWISE — 26.10.08. The emails now go through an email
    service outside the Trust's Microsoft tenancy, which the DPIA has not yet approved. So, unless
    Settings › Emails says names may go, every staff name in an email is replaced before it leaves:
@@ -5072,10 +5074,7 @@ function mailScrub(text){
   for (const n of names) out = out.replace(new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), "someone");
   return out;
 }
-/* 26.10.13: Cat's address is Cathryn.Latham2@ (Ali). The store may still hold the old one, so it is
-   corrected on the way out rather than trusted. */
-function mailTo(k){ const m = (data && data.mailTo) || {}; const l = (Array.isArray(m[k]) && m[k].length) ? m[k] : MAIL_TO_DEFAULT[k];
-  return l.map(a => /^cathryn\.latham@nca\.nhs\.uk$/i.test(String(a).trim()) ? "Cathryn.Latham2@nca.nhs.uk" : a); }
+function mailTo(k){ const m = (data && data.mailTo) || {}; return (Array.isArray(m[k]) && m[k].length) ? m[k] : MAIL_TO_DEFAULT[k]; }
 function repDay(iso){ return DAYNAMES[(new Date(iso + "T12:00:00").getDay() + 6) % 7].slice(0, 3) + " " + niceDate(iso); }
 /* ══ EMAILS THAT READ AT A GLANCE — 26.10.09 ═════════════════════════════════════════════════
    Ali, of the plain-text status email: "totally useless. mock up how email information should
@@ -11421,7 +11420,7 @@ function addAdhocPerson(di, name, shift, dest, pickedId){
    Writes against a freshly-read copy, never our own in-memory rota, so somebody sending
    feedback can never overwrite an edit made elsewhere in the meantime. */
 const TRIAL_END = "2026-09-02";                 // button disappears after this date
-const FEEDBACK_TO = "alistair.cranfield@nca.nhs.uk";
+const FEEDBACK_TO = "";
 function trialOn(){ return todayISO() <= TRIAL_END; }
 
 /* Also emails it straight out, so nobody has to remember to look at the log.

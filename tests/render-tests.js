@@ -1807,6 +1807,9 @@ const SEED = `(function(){
   {
     const r = JSON.parse(w.eval(`(function(){
       const keepStaff = data.staff, keepLog = data.log, keepOv = data.overrides;
+      /* who gets each email is only the list saved on Settings › Emails (no addresses in the code, 11 Dec 2026) */
+      const keepMail = data.mailTo; data.mailTo = { tue: ["ali@example.nhs.uk", "cathryn@example.nhs.uk"], fri: ["alistair@example.nhs.uk"] };
+      setTimeout(() => { data.mailTo = keepMail; }, 0);
       const K = mondayOf(addDays(todayISO(), 14));
       data.staff = keepStaff.concat(["ra","rb","rc","rd"].map(id => ({ id, name: "Rep " + id, grade: "ST", active: true, adhoc: false, aliases: [], verified: true, airway: true })));
       const wk = getWeek(K); wk.roster = {};
@@ -1841,8 +1844,8 @@ const SEED = `(function(){
   {
     const r = JSON.parse(w.eval(`(function(){
       const out = {};
-      const keepTo = data.mailTo; data.mailTo = { tue: ["Alistair.Cranfield@nca.nhs.uk", "cathryn.latham@nca.nhs.uk"] };
-      out.tue = mailTo("tue"); data.mailTo = keepTo;
+      const keepTo = data.mailTo; data.mailTo = { tue: ["one@example.nhs.uk", "two@example.nhs.uk"], fri: ["one@example.nhs.uk"] };
+      out.tue = mailTo("tue");
       out.ago = mailAgo(Date.now() - 20 * 60000);
       const M = mondayOf(todayISO()), d0 = addDays(M, 7), d1 = addDays(M, 8);
       window.__mailCover = { days: {} };
@@ -1858,11 +1861,11 @@ const SEED = `(function(){
       wk.roster[t0] = { zz1: { code: "LD", kind: "day" } }; delete wk.writtenAt;
       wk.days.forEach(d => PODS.forEach(p => { d.pods[p].assign = []; }));
       const st = statusReport(); out.status = { ok: st.ok, subject: st.subject };
-      data.weeks = keepWeeks; window.__mailCover = null;
+      data.weeks = keepWeeks; window.__mailCover = null; data.mailTo = keepTo;
       out.res = resolvedReport({ head: "Live week has blank days", at: new Date(Date.now() - 90 * 60000).toISOString(), first: new Date(Date.now() - 90 * 60000).toISOString() }).subject;
       return JSON.stringify(out);
     })()`));
-    ok("Cat's old address is corrected on the way out", r.tue.includes("Cathryn.Latham2@nca.nhs.uk") && !r.tue.some(a => /^cathryn\.latham@/i.test(a)), JSON.stringify(r.tue));
+    ok("each email goes only to the list saved on Settings › Emails", r.tue.length === 2 && r.tue[0] === "one@example.nhs.uk", JSON.stringify(r.tue));
     ok("'NaN days ago' is gone: a number reads as minutes ago", r.ago === "20 min ago", r.ago);
     ok("the Monday 12 Oct consultant shape is flagged as a swap", r.flags.length === 1 && /swap SAF and TW/.test(r.flags[0].title) && /SAF is in Pod C .* Pod D/.test(r.flags[0].detail), JSON.stringify(r.flags));
     ok("Friday's live email goes to Ali, carries the consultants, no dash in the subject", r.live.to.length === 1 && r.live.consult && r.live.nodash && /is live/.test(r.live.subject), JSON.stringify(r.live));
