@@ -164,6 +164,13 @@
     skillMix: true,
     ldPile: 100,              // per long day an A-D pod is ahead of another, beyond one (phone pod's 2nd discounted)
     holderAirway: 150,        // phone pod has no airway-trained person besides the holder, while another A-D pod has two
+    /* POD E LONG-DAY HEAVY, 13 Dec 2026 (Cat Latham, w/c 14 Dec: Pod E had three long days while
+       Pod D had one; "one LD and two SD clinicians would generally be sufficient. Where there are
+       spare LD clinicians once the other pods have adequate LD cover, we could allocate an
+       additional LD clinician to Pod E"). ldPile only compares A-D, so nothing priced a second or
+       third long day on E. Per long day E holds beyond the fewest any staffed A-D pod has (and
+       beyond one). Weekdays, with the rest of the skill mix. */
+    eLDHeavy: 500,             // 17 of 65 bench weekdays E-heavy -> 2; pods per person per week 1.239 -> 1.254
     eUnderTwo: 9000,
     phoneNotFullest: 0,       // 0 in the search on purpose: priced, the phone passes' budgets bought third pods
                               // with it (13-week bench: 6). phoneHardRule enforces it outright instead.   // the day phone holder in a pod smaller than the fullest of A-D
@@ -426,11 +433,21 @@
       if (!c) accpGaps++; else accpExtra += c - 1;
     }
     var pile = ldAdj.length ? Math.max(0, Math.max.apply(null, ldAdj) - Math.min.apply(null, ldAdj) - 1) : 0;
-    return { pile: pile, noMate: !!(hp && !holderMate && maxAir >= 2), accp: Math.min(accpGaps, accpExtra) };
+    // Pod E's long days against the A-D pod with fewest (raw counts: a phone pod's spare is cover too)
+    var eLD = 0, minAD = Infinity, le = byPod.E || [];
+    for (var e1 = 0; e1 < le.length; e1++) if (m[le[e1]] === "LD") eLD++;
+    for (var e2 = 0; e2 < AD.length; e2++) {
+      var lq = byPod[AD[e2]] || [], nq = 0;
+      if (!lq.length) continue;
+      for (var e3 = 0; e3 < lq.length; e3++) if (m[lq[e3]] === "LD") nq++;
+      if (nq < minAD) minAD = nq;
+    }
+    var eHeavy = minAD === Infinity ? 0 : Math.max(0, eLD - Math.max(1, minAD));
+    return { pile: pile, noMate: !!(hp && !holderMate && maxAir >= 2), accp: Math.min(accpGaps, accpExtra), eHeavy: eHeavy };
   }
   function skillMixCost(byPod, m, staff, holder, cfg) {
     var x = skillMixParts(byPod, m, staff, holder);
-    return cfg.ldPile * x.pile + (x.noMate ? cfg.holderAirway : 0) + cfg.accpSpread * x.accp;
+    return cfg.ldPile * x.pile + (x.noMate ? cfg.holderAirway : 0) + cfg.accpSpread * x.accp + (cfg.eLDHeavy || 0) * x.eHeavy;
   }
 
   function weekCost(plan, on, home, staff, hist, isNew, cfg) {
@@ -1480,6 +1497,7 @@
         var sm = skillMixParts(byPod, on, staff, holder);
         for (var a1 = 0; a1 < sm.accp; a1++) out.push("accpStacked");
         for (var a2 = 0; a2 < sm.pile; a2++) out.push("ldPiled");
+        for (var a3 = 0; a3 < sm.eHeavy; a3++) out.push("eLDHeavy");
         if (sm.noMate) out.push("holderAirway");
       }
       return out;
@@ -1529,7 +1547,7 @@
     /* When they cannot all hold, the holder in the fullest pod matters most (it is what people
        notice), then Pod E's two, then the spare long day. A change is only kept if it lowers this. */
     var W = { phoneNotFullest: 4, eUnderTwo: 2, phoneNoSpareLD: 1, unbalanced: 1,
-              accpStacked: 0.01, ldPiled: 0.01, holderAirway: 0.01 };
+              accpStacked: 0.01, ldPiled: 0.01, holderAirway: 0.01, eLDHeavy: 0.01 };
     var score = function (list) { var t = 0; for (var i = 0; i < list.length; i++) t += W[list[i]] || 1; return t; };
     for (var guard = 0; guard < 8; guard++) {
       var now = broken();

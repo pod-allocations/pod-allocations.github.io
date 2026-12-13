@@ -765,6 +765,25 @@ console.log("  " + days + " staffed days · " + unfixableLongDay + " long-day ga
   console.log("  long days piled up (2+ more than needed while another pod has one) on " + piled + " of " + days + " days");
 }
 
+/* POD E NOT LONG-DAY HEAVY — 13 Dec 2026 (Cat Latham, w/c 14 Dec: "Pod E had three LD clinicians and
+   Pod D had one"). On a weekday Pod E holds no more long days than the A-D pod with fewest, beyond
+   one, unless nothing can be moved. Before the fix: 17 of 65 bench weekdays. */
+{
+  let days = 0, heavy = 0, ex = [];
+  for (const { key, w } of planned) {
+    w.days.forEach((d, di) => {
+      if (di > 4) return;
+      const ldIn = p => (d.pods[p] || []).filter(a => a.shift === "LD").length;
+      const staffedAD = ["A", "B", "C", "D"].filter(p => (d.pods[p] || []).length);
+      if (!staffedAD.length) return;
+      days++;
+      if (ldIn("E") > Math.max(1, Math.min(...staffedAD.map(ldIn)))) { heavy++; ex.push(key + "+" + di + " " + PODS.map(p => p + ldIn(p)).join("")); }
+    });
+  }
+  ok("Pod E does not carry spare long days while an A-D pod has fewer, on nearly every weekday", heavy * 20 <= days, heavy + " of " + days + " " + ex.slice(0, 5).join(" "));
+  console.log("  Pod E long-day heavy on " + heavy + " of " + days + " weekdays");
+}
+
 /* THE SPARE LONG DAY BESIDE THE PHONE HOLDER — a preference, so this reports rather than fails
    unless it has gone backwards. It may never break a rule to get itself satisfied. */
 {
