@@ -172,6 +172,14 @@
        beyond one). Weekdays, with the rest of the skill mix. */
     eLDHeavy: 500,             // 17 of 65 bench weekdays E-heavy -> 2; pods per person per week 1.239 -> 1.254
     eUnderTwo: 9000,
+    /* NO POD OF ONE BESIDE A POD OF THREE -- 25 Dec 2026 (Ali: "There should never be a pod of 1 and
+       a pod of 3"). Sun 3 Jan 2027 was written A 3, B 2, C 1, D 3, E 2 from 11 people: `spread` (150)
+       is a preference, so the week search bought continuity with it, and the day check weighed it
+       under "holder in the fullest pod" and stopped there. Across all five pods (an empty pod counts
+       as none, so emptying Pod E is no way round it) once five are on, fullest minus thinnest is never more than one. Held outright by phoneHardRule (weighted
+       above the holder rule, with a two-move repair), not priced in the search. */
+    podGap: 0,                // 0 in the search on purpose, like phoneNotFullest: priced at 9500 it reshuffled
+                              // other days (Pod E long days 4 of 65, ward round 18 of 25). phoneHardRule holds it outright.
     phoneNotFullest: 0,       // 0 in the search on purpose: priced, the phone passes' budgets bought third pods
                               // with it (13-week bench: 6). phoneHardRule enforces it outright instead.   // the day phone holder in a pod smaller than the fullest of A-D
     phoneNoSpareLD: 0,        // the same    // a spare long day on the day, and not in the holder's pod
@@ -510,6 +518,11 @@
         if (v < mn) mn = v;
       }
       if (mx - mn > 1) cost += cfg.spread * (mx - mn - 1);
+      if (ids.length >= 5) {
+        var gMx = 0, gMn = Infinity;
+        for (var gz = 0; gz < PODS.length; gz++) { var gv = size[PODS[gz]] || 0; if (gv > gMx) gMx = gv; if (gv < gMn) gMn = gv; }
+        if (gMn < Infinity && gMx - gMn > 1) cost += cfg.podGap * (gMx - gMn - 1);
+      }
       if (ids.length >= cfg.eTwoFrom && size.E < 2) cost += cfg.eUnderTwo * (2 - size.E);
       var ph = cfg._phone && cfg._phone[di];
       if (ph) {
@@ -1482,6 +1495,12 @@
         }
       }
       if (total >= cfg.eTwoFrom && sz("E") < 2) out.push("eUnderTwo");
+      // NO POD OF ONE BESIDE A POD OF THREE (25 Dec 2026): pods A-E within one of each other, an empty pod as 0.
+      if (total >= 5) {
+        var gMx = 0, gMn = Infinity;
+        for (var gi = 0; gi < PODS.length; gi++) { var gn = sz(PODS[gi]); gMx = Math.max(gMx, gn); gMn = Math.min(gMn, gn); }
+        for (var gu = 0; gu < gMx - gMn - 1; gu++) out.push("podGap");
+      }
       // EVEN PODS (Ali, 29 Nov 2026, after Cathryn Latham came off Mon 30 Nov and left A 2, D 4,
       // E 3 with "no moves needed"): A-D within spreadMax-1 of each other, and E never bigger than
       // any of A-D. One entry per person out of line, so a fix that halves it still counts.
@@ -1546,7 +1565,7 @@
     var move = function (x, from, to) { byPod[from].splice(byPod[from].indexOf(x), 1); byPod[to].push(x); };
     /* When they cannot all hold, the holder in the fullest pod matters most (it is what people
        notice), then Pod E's two, then the spare long day. A change is only kept if it lowers this. */
-    var W = { phoneNotFullest: 4, eUnderTwo: 2, phoneNoSpareLD: 1, unbalanced: 1,
+    var W = { podGap: 8, phoneNotFullest: 4, eUnderTwo: 2, phoneNoSpareLD: 1, unbalanced: 1,
               accpStacked: 0.01, ldPiled: 0.01, holderAirway: 0.01, eLDHeavy: 0.01 };
     var score = function (list) { var t = 0; for (var i = 0; i < list.length; i++) t += W[list[i]] || 1; return t; };
     for (var guard = 0; guard < 8; guard++) {
@@ -1599,7 +1618,42 @@
           }
         }
       }
+      /* TWO MOVES WHEN ONE WILL NOT DO (25 Dec 2026). Sun 3 Jan: C 1 needed one person from A
+         (the only one not already on two other pods), and A then needed one back from D to stay the
+         holder's fullest pod. Neither move alone lowered the score, so the check stopped. Only for a
+         pod gap, and only when no single move helps. */
+      if (!best && now.indexOf("podGap") >= 0) {
+        var ids2 = [];
+        for (var a0 = 0; a0 < PODS.length; a0++) (byPod[PODS[a0]] || []).forEach(function (id) { if (id !== holder) ids2.push(id); });
+        for (var m1 = 0; m1 < ids2.length; m1++) {
+          var x1 = ids2[m1], q1 = podOf(x1);
+          for (var t1 = 0; t1 < PODS.length; t1++) {
+            var to1 = PODS[t1];
+            if (to1 === q1 || !allowed(x1, to1)) continue;
+            move(x1, q1, to1);
+            for (var m2 = 0; m2 < ids2.length; m2++) {
+              var x2 = ids2[m2]; if (x2 === x1) continue;
+              var q2 = podOf(x2);
+              for (var t2 = 0; t2 < PODS.length; t2++) {
+                var to2 = PODS[t2];
+                if (to2 === q2 || !allowed(x2, to2)) continue;
+                move(x2, q2, to2);
+                if (safe(before)) {
+                  var bad2 = score(broken());
+                  if (bad2 < nowScore && bad2 <= bestBad) {
+                    var c2 = price();
+                    if (bad2 < bestBad || c2 < bestCost) { bestBad = bad2; bestCost = c2; best = { t: "two", x: x1, q: q1, to: to1, y: x2, q2: q2, to2: to2 }; }
+                  }
+                }
+                move(x2, to2, q2);
+              }
+            }
+            move(x1, to1, q1);
+          }
+        }
+      }
       if (!best) break;                     // nothing makes it better: stop rather than wander
+      if (best.t === "two") { move(best.x, best.q, best.to); move(best.y, best.q2, best.to2); continue; }
       if (best.t === "move") move(best.x, best.q, best.to);
       else if (best.t === "pair") { move(best.x, best.q, best.h); move(best.y, best.h, best.q); }
       else { move(holder, best.h, best.q); move(best.x, best.q, best.h); }
