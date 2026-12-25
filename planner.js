@@ -176,9 +176,10 @@
        a pod of 3"). Sun 3 Jan 2027 was written A 3, B 2, C 1, D 3, E 2 from 11 people: `spread` (150)
        is a preference, so the week search bought continuity with it, and the day check weighed it
        under "holder in the fullest pod" and stopped there. Across all five pods (an empty pod counts
-       as none, so emptying Pod E is no way round it) once five are on, fullest minus thinnest is never more than one. A rule, just under a third pod like eUnderTwo,
-       and held outright by phoneHardRule. */
-    podGap: 9500,
+       as none, so emptying Pod E is no way round it) once five are on, fullest minus thinnest is never more than one. Held outright by phoneHardRule (weighted
+       above the holder rule, with a two-move repair), not priced in the search. */
+    podGap: 0,                // 0 in the search on purpose, like phoneNotFullest: priced at 9500 it reshuffled
+                              // other days (Pod E long days 4 of 65, ward round 18 of 25). phoneHardRule holds it outright.
     phoneNotFullest: 0,       // 0 in the search on purpose: priced, the phone passes' budgets bought third pods
                               // with it (13-week bench: 6). phoneHardRule enforces it outright instead.   // the day phone holder in a pod smaller than the fullest of A-D
     phoneNoSpareLD: 0,        // the same    // a spare long day on the day, and not in the holder's pod
