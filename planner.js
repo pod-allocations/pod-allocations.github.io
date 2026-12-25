@@ -175,8 +175,8 @@
     /* NO POD OF ONE BESIDE A POD OF THREE -- 25 Dec 2026 (Ali: "There should never be a pod of 1 and
        a pod of 3"). Sun 3 Jan 2027 was written A 3, B 2, C 1, D 3, E 2 from 11 people: `spread` (150)
        is a preference, so the week search bought continuity with it, and the day check weighed it
-       under "holder in the fullest pod" and stopped there. Across all five pods, staffed ones only,
-       fullest minus thinnest is never more than one. A rule, just under a third pod like eUnderTwo,
+       under "holder in the fullest pod" and stopped there. Across all five pods (an empty pod counts
+       as none, so emptying Pod E is no way round it) once five are on, fullest minus thinnest is never more than one. A rule, just under a third pod like eUnderTwo,
        and held outright by phoneHardRule. */
     podGap: 9500,
     phoneNotFullest: 0,       // 0 in the search on purpose: priced, the phone passes' budgets bought third pods
@@ -519,7 +519,7 @@
       if (mx - mn > 1) cost += cfg.spread * (mx - mn - 1);
       if (ids.length >= 5) {
         var gMx = 0, gMn = Infinity;
-        for (var gz = 0; gz < PODS.length; gz++) { var gv = size[PODS[gz]]; if (!gv) continue; if (gv > gMx) gMx = gv; if (gv < gMn) gMn = gv; }
+        for (var gz = 0; gz < PODS.length; gz++) { var gv = size[PODS[gz]] || 0; if (gv > gMx) gMx = gv; if (gv < gMn) gMn = gv; }
         if (gMn < Infinity && gMx - gMn > 1) cost += cfg.podGap * (gMx - gMn - 1);
       }
       if (ids.length >= cfg.eTwoFrom && size.E < 2) cost += cfg.eUnderTwo * (2 - size.E);
@@ -1494,10 +1494,10 @@
         }
       }
       if (total >= cfg.eTwoFrom && sz("E") < 2) out.push("eUnderTwo");
-      // NO POD OF ONE BESIDE A POD OF THREE (25 Dec 2026): staffed pods A-E within one of each other.
+      // NO POD OF ONE BESIDE A POD OF THREE (25 Dec 2026): pods A-E within one of each other, an empty pod as 0.
       if (total >= 5) {
         var gMx = 0, gMn = Infinity;
-        for (var gi = 0; gi < PODS.length; gi++) { var gn = sz(PODS[gi]); if (!gn) continue; gMx = Math.max(gMx, gn); gMn = Math.min(gMn, gn); }
+        for (var gi = 0; gi < PODS.length; gi++) { var gn = sz(PODS[gi]); gMx = Math.max(gMx, gn); gMn = Math.min(gMn, gn); }
         for (var gu = 0; gu < gMx - gMn - 1; gu++) out.push("podGap");
       }
       // EVEN PODS (Ali, 29 Nov 2026, after Cathryn Latham came off Mon 30 Nov and left A 2, D 4,
